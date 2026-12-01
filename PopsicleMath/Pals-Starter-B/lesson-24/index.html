@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#12775b">
-  <title>Tally Marks Challenge (Ver2) | Oodles Math</title>
+  <title>Tally Marks Challenge| Oodles Math</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -184,6 +184,18 @@
       .answers{top:57%}
     }
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+    :where(.oodles-logo){position:fixed;top:2%;right:2%;max-width:14vw;z-index:10}
+    /* Ver2: reverse the question and answer representations, keeping the original layout. */
+    #questionBoard{height:100%;min-height:0;gap:3px}
+    #questionBoard .eyebrow,#questionBoard .prompt-line,#questionBoard .board-tip{flex-shrink:0}
+    #questionBoard .prompt-text{font-size:clamp(15px,1.55vw,23px)}
+    .board-tally{display:flex;align-items:center;justify-content:center;width:100%;flex:1;min-height:0;padding:0 5px}
+    .board-tally-svg{display:block;width:100%;height:100%;max-height:160px;overflow:visible}
+    .answer-number{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;width:100%;font-size:clamp(38px,6vw,88px);font-weight:900;line-height:1;color:#174e71;position:relative;z-index:1}
+    @media(max-width:700px){#questionBoard .prompt-text{font-size:clamp(14px,4vw,21px)}.answer-number{font-size:clamp(32px,10vw,62px)}}
+    @media(max-height:650px){#questionBoard{gap:1px}.board-tally-svg{max-height:105px}.answer-number{font-size:clamp(30px,12vh,70px)}}
+    @media(orientation:landscape) and (max-height:650px){#questionBoard .prompt-text{font-size:clamp(11px,1.65vw,18px)}#questionBoard .eyebrow{font-size:9px}}
+    @media(orientation:landscape) and (max-height:440px){.check-action{top:auto;bottom:8px}.answers{top:57%}.answer-card{height:clamp(74px,23vh,105px)}}
   </style>
 </head>
 <body>
@@ -203,18 +215,17 @@
     <div id="welcomeBoard" class="board-content">
       <span class="eyebrow">LET'S COUNT!</span>
       <h1>Tally Marks<br>Challenge!</h1>
-      <p>Count in groups of five and find the matching tally marks.</p>
+      <p>Count the tally marks in groups of five and choose the matching number.</p>
     </div>
     <div id="questionBoard" class="board-content hidden">
       <span class="eyebrow" id="roundType">NUMBERS</span>
       <div class="prompt-line">
-        <div class="prompt-text">Which tally marks show</div>
+        <div class="prompt-text">How many tally marks are there?</div>
         <button id="speakerBtn" class="speaker" type="button" title="Listen to the question" aria-label="Read the question aloud">
           <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1.5 1.5 1.5 4.5 0 6M19 6c3.5 3.5 3.5 8.5 0 12"/></svg>
         </button>
       </div>
-      <div id="numberValue" class="big-number">15</div>
-      <div id="placeValue" class="place-wrap hidden"></div>
+      <div id="tallyValue" class="board-tally"></div>
       <div class="board-tip" id="boardTip">Tap the matching card below!</div>
     </div>
   </section>
@@ -224,7 +235,7 @@
     <div class="start-mini">10 questions • 4 choices</div>
   </div>
   <div id="feedback" class="feedback" aria-live="assertive"></div>
-  <section class="answers hidden" id="answers" aria-label="Choose the matching tally marks"></section>
+  <section class="answers hidden" id="answers" aria-label="Choose the matching number"></section>
   <div class="check-action hidden" id="checkAction"><button class="check-btn" id="checkBtn" type="button" disabled>✓ CHECK</button></div>
   <div class="final-overlay hidden" id="finalOverlay" role="dialog" aria-modal="true" aria-labelledby="finalTitle">
     <div class="final-card">
@@ -249,7 +260,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id);
-  const ui={progress:$('progressChip'),score:$('scoreChip'),welcome:$('welcomeBoard'),question:$('questionBoard'),startActions:$('startActions'),answers:$('answers'),tip:$('floatingTip'),feedback:$('feedback'),roundType:$('roundType'),number:$('numberValue'),place:$('placeValue'),speaker:$('speakerBtn'),boardTip:$('boardTip'),final:$('finalOverlay'),finalScore:$('finalScore'),finalTitle:$('finalTitle'),finalMessage:$('finalMessage'),startBtn:$('startBtn'),again:$('playAgainBtn'),action:$('checkAction'),check:$('checkBtn')};
+  const ui={progress:$('progressChip'),score:$('scoreChip'),welcome:$('welcomeBoard'),question:$('questionBoard'),startActions:$('startActions'),answers:$('answers'),tip:$('floatingTip'),feedback:$('feedback'),roundType:$('roundType'),tally:$('tallyValue'),speaker:$('speakerBtn'),boardTip:$('boardTip'),final:$('finalOverlay'),finalScore:$('finalScore'),finalTitle:$('finalTitle'),finalMessage:$('finalMessage'),startBtn:$('startBtn'),again:$('playAgainBtn'),action:$('checkAction'),check:$('checkBtn')};
   const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
   function shuffle(list){const a=[...list];for(let i=a.length-1;i>0;i--){let j=rand(0,i);[a[i],a[j]]=[a[j],a[i]];}return a;}
   const plural=(n,unit)=>`${n} ${unit}${n===1?'':'s'}`;
@@ -258,7 +269,7 @@
   function getAudio(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!audioContext)audioContext=new C();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});return audioContext;}catch(_){return null;}}
   function tone(frequency,delay=0,duration=.12,type='sine',volume=.06){const ac=getAudio();if(!ac)return;try{const now=ac.currentTime+delay;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(frequency,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g);g.connect(ac.destination);o.start(now);o.stop(now+duration+.03);}catch(_){}}
   const sound={tap:()=>tone(540,0,.07,'triangle',.045),right:()=>{tone(610,0,.14,'sine',.09);tone(780,.11,.16,'sine',.075);tone(1040,.22,.23,'sine',.07)},wrong:()=>{tone(280,0,.12,'triangle',.035);tone(240,.14,.13,'sine',.025)},win:()=>[523,659,784,1047,1318].forEach((f,i)=>tone(f,i*.13,.29,'triangle',.07))};
-  function speakQuestion(){if(!('speechSynthesis' in window)||!questions[index])return;try{speechSynthesis.cancel();const q=questions[index];const phrase=q.type==='number'?`Which tally marks show ${q.n}?`:`Which tally marks show ${plural(Math.floor(q.n/10),'ten')} and ${plural(q.n%10,'one')}?`;const utt=new SpeechSynthesisUtterance(phrase);utt.lang='en-US';utt.rate=.82;utt.pitch=1.08;const voices=speechSynthesis.getVoices();const american=voices.find(v=>v.lang?.toLowerCase()==='en-us'&&/female|samantha|jenny|aria|google us/i.test(v.name))||voices.find(v=>v.lang?.toLowerCase()==='en-us')||voices.find(v=>v.lang?.toLowerCase().startsWith('en'));if(american)utt.voice=american;speechSynthesis.speak(utt);}catch(_){}}
+  function speakQuestion(){if(!('speechSynthesis' in window)||!questions[index])return;try{speechSynthesis.cancel();const phrase='How many tally marks are there?';const utt=new SpeechSynthesisUtterance(phrase);utt.lang='en-US';utt.rate=.82;utt.pitch=1.08;const voices=speechSynthesis.getVoices();const american=voices.find(v=>v.lang?.toLowerCase()==='en-us'&&/female|samantha|jenny|aria|google us/i.test(v.name))||voices.find(v=>v.lang?.toLowerCase()==='en-us')||voices.find(v=>v.lang?.toLowerCase().startsWith('en'));if(american)utt.voice=american;speechSynthesis.speak(utt);}catch(_){}}
   function makeQuestions(){
     const chosenFirst=shuffle(Array.from({length:30},(_,i)=>i+1)).slice(0,5);
     const chosenLast=shuffle(Array.from({length:21},(_,i)=>i+10).filter(n=>!chosenFirst.includes(n))).slice(0,5);
@@ -268,13 +279,13 @@
       const candidates=shuffle([n-1,n+1,n-2,n+2,n-3,n+3,n-5,n+5,n-10,n+10].filter(x=>x>=1&&x<=30&&x!==n));
       for(const x of candidates){if(!wrong.includes(x))wrong.push(x);if(wrong.length===3)break;}
       if(wrong.length<3){for(const x of shuffle(Array.from({length:30},(_,j)=>j+1))){if(x!==n&&!wrong.includes(x))wrong.push(x);if(wrong.length===3)break;}}
-      return {n,type:i<5?'number':'place',options:shuffle([n,...wrong])};
+      return {n,type:'tally',options:shuffle([n,...wrong])};
     });
   }
   /** Draw mathematically accurate fifth-mark diagonal across four vertical marks. */
   function tallySVG(n,columns){
-    const rows=columns===3?2:3, tileW=52,tileH=48,W=columns*tileW,H=rows*tileH;
-    const groups=Math.ceil(n/5), rowsUsed=Math.ceil(groups/columns), offsetY=(H-rowsUsed*tileH)/2;
+    const groups=Math.ceil(n/5), rowsUsed=Math.ceil(groups/columns);
+    const tileW=52,tileH=48,W=Math.min(columns,groups)*tileW,H=rowsUsed*tileH,offsetY=0;
     let strokes='';
     for(let row=0;row<rowsUsed;row++){
       const count=Math.min(columns,groups-row*columns),offsetX=(W-count*tileW)/2;
@@ -286,29 +297,22 @@
           const xx=x+line*9.3+3.2;
           strokes+=`<path d="M${xx.toFixed(2)} ${y} V${y+32}"/>`;
         }
-        if(amount===5) strokes+=`<path d="M${x} ${y+29} L${x+36} ${y+3}" stroke="#e26553" stroke-width="3.5"/>`;
+        if(amount===5) strokes+=`<path d="M${x} ${y+29} L${x+36} ${y+3}" stroke="#ffdc76" stroke-width="3.5"/>`;
       }
     }
-    const klass=columns===3?'desktop':'mobile';
-    return `<svg class="tally-svg ${klass}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="presentation" aria-hidden="true"><g fill="none" stroke="#174e71" stroke-width="3.5" stroke-linecap="round">${strokes}</g></svg>`;
+    return `<svg class="board-tally-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tally marks"><g fill="none" stroke="#fffaf0" stroke-width="3.5" stroke-linecap="round">${strokes}</g></svg>`;
   }
   function render(){
     const q=questions[index];if(!q)return;
     locked=false;selectedValue=null;
     ui.action.classList.remove('hidden');ui.check.disabled=true;ui.check.classList.remove('next-mode');ui.check.textContent='✓ CHECK';
     ui.progress.textContent=`${index+1} / 10`;ui.score.textContent=score;
-    ui.roundType.textContent=q.type==='number'?'FIND THE NUMBER':'TENS & ONES';
-    ui.number.classList.toggle('hidden',q.type!=='number');
-    ui.place.classList.toggle('hidden',q.type!=='place');
-    if(q.type==='number'){ui.number.textContent=q.n;}
-    else{
-      const tens=Math.floor(q.n/10),ones=q.n%10;
-      ui.place.innerHTML=`<span class="place-pill"><strong>${tens}</strong> ${tens===1?'ten':'tens'}</span><span class="place-plus">+</span><span class="place-pill"><strong>${ones}</strong> ${ones===1?'one':'ones'}</span>`;
-    }
-    ui.answers.innerHTML=q.options.map((value,i)=>`<button class="answer-card" data-value="${value}" aria-label="Option ${String.fromCharCode(65+i)}, tally marks" type="button"><span class="letter">${String.fromCharCode(65+i)}</span><span class="tally-container">${tallySVG(value,3)}${tallySVG(value,2)}</span><span class="state-symbol" aria-hidden="true"></span></button>`).join('');
+    ui.roundType.textContent='COUNT THE TALLY MARKS';
+    ui.tally.innerHTML=tallySVG(q.n,3);
+    ui.answers.innerHTML=q.options.map((value,i)=>`<button class="answer-card" data-value="${value}" aria-label="Option ${String.fromCharCode(65+i)}, ${value}" type="button"><span class="letter">${String.fromCharCode(65+i)}</span><span class="answer-number">${value}</span><span class="state-symbol" aria-hidden="true"></span></button>`).join('');
     [...ui.answers.children].forEach(card=>card.addEventListener('click',()=>choose(card)));
     ui.feedback.className='feedback';ui.feedback.textContent='';
-    ui.tip.textContent=index<5?'✨ Find the number!':'🌈 Count the tens and ones!';
+    ui.tip.textContent=index<5?'✨ Find the number!':'🌈 Count in groups of five!';
     speakQuestion(); // Read each new question automatically, after the user starts the game.
   }
   function choose(card){
