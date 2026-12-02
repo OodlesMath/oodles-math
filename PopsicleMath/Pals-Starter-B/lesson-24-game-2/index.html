@@ -110,13 +110,13 @@
         <div id="collectArea"><div class="object-board"><div class="object-grid" id="objectGrid"></div></div>
           <div class="collection-status"><div><div class="collect-counter" id="collectCounter">Collected: <strong>0 / 0</strong></div><div class="collection-complete" id="collectDoneText" hidden>🌟 Amazing! Your graph is ready!</div></div><div class="collection-actions"><button class="primary-button collect-all-button" id="collectAllBtn" type="button">✨ Collect All</button><button class="primary-button green" id="goQuizBtn" disabled>Answer Questions ➜</button></div></div>
         </div>
-        <div id="quizArea" class="quiz-area" hidden><div class="quiz-count" id="quizCount">Question 1 of 3</div><div class="question-head"><h3 id="quizQuestion">How many are there?</h3><button class="speak-button" id="questionSpeak" aria-label="Read question aloud">🔊</button></div><div class="answer-grid" id="answerGrid"></div><div class="answer-feedback" id="answerFeedback" aria-live="polite"></div><div class="quiz-footer"><button class="primary-button" id="nextQuestionBtn" hidden>Next Question ➜</button></div></div>
-        <div id="roundDoneArea" class="round-done" hidden><div class="trophy">🏅</div><h3>Fantastic Counting!</h3><p id="roundDoneMsg">You finished the round!</p><div class="earned" id="roundEarned">⭐ +30 points</div><button class="primary-button pink" id="nextRoundBtn">Next Round ➜</button></div>
+        <div id="quizArea" class="quiz-area" hidden><div class="quiz-count" id="quizCount">Question 1 of 2</div><div class="question-head"><h3 id="quizQuestion">Which group has the most?</h3><button class="speak-button" id="questionSpeak" aria-label="Read question aloud">🔊</button></div><div class="answer-grid" id="answerGrid"></div><div class="answer-feedback" id="answerFeedback" aria-live="polite"></div><div class="quiz-footer"><button class="primary-button" id="nextQuestionBtn" hidden>Next Question ➜</button></div></div>
+        <div id="roundDoneArea" class="round-done" hidden><div class="trophy">🏅</div><h3>Fantastic Counting!</h3><p id="roundDoneMsg">You finished the round!</p><div class="earned" id="roundEarned">⭐ +20 points</div><button class="primary-button pink" id="nextRoundBtn">Next Round ➜</button></div>
       </section>
       <section class="screen-card graph-panel"><div class="card-heading"><h3>📊 My Bar Graph</h3><span class="tag">1 box = 1 picture</span></div><div class="graph-outer"><div class="graph-canvas"><div class="y-axis" id="yAxis"></div><div class="graph-columns" id="graphColumns" aria-label="Four-column bar graph"></div></div><div class="x-axis"><span class="axis-zero">0</span><div class="categories" id="categoryLabels"></div></div></div><div class="chart-note" id="chartNote">Each tap adds one colored box.</div></section>
     </main>
   </section>
-  <section id="endScreen" class="screen-card final-wrap" hidden><div class="final-trophy">🏆</div><h2>YOU DID IT!</h2><p id="finalMessage">You are a graph superstar!</p><div class="score-big"><b id="finalScore">0/150</b><small>POINTS</small></div><div class="summary-stats"><div class="stat"><strong id="finalCorrect">0/15</strong>First-try answers</div><div class="stat"><strong>5 / 5</strong>Rounds completed</div></div><div class="final-buttons"><button class="primary-button pink" id="playAgainBtn">🔄 Play Again</button><button class="secondary-button" id="homeBtn">🏠 Home</button></div><details class="summary-details"><summary>View my round scores</summary><table><thead><tr><th>Round</th><th>Theme</th><th>Points</th></tr></thead><tbody id="roundSummaryRows"></tbody></table></details></section>
+  <section id="endScreen" class="screen-card final-wrap" hidden><div class="final-trophy">🏆</div><h2>YOU DID IT!</h2><p id="finalMessage">You are a graph superstar!</p><div class="score-big"><b id="finalScore">0/100</b><small>POINTS</small></div><div class="summary-stats"><div class="stat"><strong id="finalCorrect">0/10</strong>First-try answers</div><div class="stat"><strong>5 / 5</strong>Rounds completed</div></div><div class="final-buttons"><button class="primary-button pink" id="playAgainBtn">🔄 Play Again</button><button class="secondary-button" id="homeBtn">🏠 Home</button></div><details class="summary-details"><summary>View my round scores</summary><table><thead><tr><th>Round</th><th>Theme</th><th>Points</th></tr></thead><tbody id="roundSummaryRows"></tbody></table></details></section>
 </div>
 <script>
 'use strict';
@@ -133,7 +133,8 @@ function shuffle(array){let arr=array.slice();for(let i=arr.length-1;i>0;i--){le
 function asset(theme,item){return MEDIA[theme+'_'+item];}
 function makeEl(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;}
 function setVisible(id,yes){$(id).hidden=!yes;}
-const ALL_ROUNDS=5,POINTS_PER_QUESTION=10;
+const ALL_ROUNDS=5,QUESTIONS_PER_ROUND=2,POINTS_PER_QUESTION=10;
+ const TOTAL_QUESTIONS=ALL_ROUNDS*QUESTIONS_PER_ROUND,MAX_SCORE=TOTAL_QUESTIONS*POINTS_PER_QUESTION;
 let game={screen:'welcome',phase:'welcome',round:0,score:0,firstTry:0,order:[],data:null,questions:[],qIndex:0,mistakes:0,answered:false,roundStartScore:0,summary:[],sound:true};
 let audioContext=null,confettiAnimation=0;
 function tone(hz,duration=.1,kind='sine',volume=.055,delay=0){if(!game.sound)return;try{if(!audioContext)audioContext=new(window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume();let t=audioContext.currentTime+delay,osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=kind;osc.frequency.setValueAtTime(hz,t);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.connect(gain);gain.connect(audioContext.destination);osc.start(t);osc.stop(t+duration+.02);}catch(e){/* audio is optional */}}
@@ -143,12 +144,33 @@ function cancelVoice(){if('speechSynthesis' in window)window.speechSynthesis.can
 function updateHeader(){$('roundChip').textContent=game.screen==='welcome'?'🌟 Ready!':game.screen==='end'?'🎉 Finished!':`🎯 Round ${game.round+1}/${ALL_ROUNDS}`;$('scoreChip').textContent=`⭐ ${game.score} pts`;$('soundToggle').textContent=game.sound?'🔊':'🔇';$('soundToggle').title=game.sound?'Mute sounds':'Enable sounds';$('soundToggle').setAttribute('aria-label',game.sound?'Mute sounds':'Enable sounds');}
 function displayScreen(screen){game.screen=screen;setVisible('welcomeScreen',screen==='welcome');setVisible('playScreen',screen==='play');setVisible('endScreen',screen==='end');updateHeader();window.scrollTo({top:0,behavior:'instant'});}
 function randomOrder(){const base=shuffle(Object.keys(THEMES)),extra=base[rand(0,base.length-1)];let options=[];for(let i=0;i<=base.length;i++){const a=base.slice();a.splice(i,0,extra);if(a.every((x,k)=>k===0||x!==a[k-1]))options.push(a);}return options[rand(0,options.length-1)];}
-// Five rounds, three questions each. Required vocabulary is scheduled before play begins.
-function createQuestionPlan(){
- const core=[['count','largest','least'],['most','fewest','compareMore'],['greatest','samePair','compareFewer'],['count','howManyMore','howManyFewer']];
- const review=['leastSimple',...shuffle(['count','largest','least','most','fewest','greatest','compareMore','compareFewer','samePair','howManyMore','howManyFewer']).slice(0,2)];
- return shuffle([...core,review]).map(types=>shuffle(types));
-}
+ // Ver 5: textbook vocabulary only. One difference question per theme;
+ // synonyms and repeated equality prompts use distinct themes.
+ function createQuestionPlan(order){
+  const plan=order.map(()=>[]);
+  const diffKinds=shuffle(['howManyMore','howManyMore','howManyFewer','howManyFewer']);
+  Object.keys(THEMES).forEach((theme,i)=>{
+   const rounds=order.flatMap((t,r)=>t===theme?[r]:[]);
+   plan[rounds[rand(0,rounds.length-1)]].push(diffKinds[i]);
+  });
+  const family=k=>['greatest','most'].includes(k)?'max':['smallest','leastSimple'].includes(k)?'min':'equal';
+  const used=Object.fromEntries(Object.keys(THEMES).map(t=>[t,new Set()]));
+  const slots=shuffle(plan.flatMap((types,r)=>Array.from({length:QUESTIONS_PER_ROUND-types.length},()=>r)));
+  function assign(i,remaining){
+   if(i===slots.length)return true;
+   const r=slots[i],theme=order[r];
+   for(const k of shuffle([...new Set(remaining)])){
+    const f=family(k);if(used[theme].has(f))continue;
+    used[theme].add(f);plan[r].push(k);
+    const rest=remaining.slice();rest.splice(rest.indexOf(k),1);
+    if(assign(i+1,rest))return true;
+    plan[r].pop();used[theme].delete(f);
+   }
+   return false;
+  }
+  if(!assign(0,['greatest','smallest','samePair','samePair','most','leastSimple']))throw new Error('Unable to build question plan');
+  return plan.map(shuffle);
+ }
 function createRound(themeKey,types){
  const theme=THEMES[themeKey],objects=[];
  // Equal categories are always in the middle, so the maximum and minimum stay unique.
@@ -159,7 +181,7 @@ function createRound(themeKey,types){
  for(let category=0;category<4;category++){for(let k=0;k<counts[category];k++){objects.push({uid:`${category}-${k}`,category,clicked:false});}}
  return{themeKey,theme,counts,objects:shuffle(objects),collected:[0,0,0,0],total:counts.reduce((a,b)=>a+b,0),picked:0};
 }
-function startGame(){cancelVoice();stopConfetti();game={...game,phase:'collect',round:0,score:0,firstTry:0,order:randomOrder(),questionPlan:createQuestionPlan(),data:null,questions:[],qIndex:0,mistakes:0,answered:false,roundStartScore:0,summary:[]};startRound(0);}
+function startGame(){cancelVoice();stopConfetti();game={...game,phase:'collect',round:0,score:0,firstTry:0,order:randomOrder(),questionPlan:[],data:null,questions:[],qIndex:0,mistakes:0,answered:false,roundStartScore:0,summary:[]};game.questionPlan=createQuestionPlan(game.order);startRound(0);}
 function setProgress(){const percent=Math.round(game.round/ALL_ROUNDS*100);$('progressLabel').textContent=`Round ${game.round+1} of ${ALL_ROUNDS}`;$('progressFill').style.width=percent+'%';$('progressPercent').textContent=percent+'%';updateHeader();}
 function setInstruction(text){$('instructionText').textContent=text;}
 function startRound(index){game.round=index;game.phase='collect';game.data=createRound(game.order[index],game.questionPlan[index]);game.roundStartScore=game.score;setVisible('collectArea',true);setVisible('quizArea',false);setVisible('roundDoneArea',false);$('workTitle').textContent=`${game.data.theme.icon} Find & Collect`;$('workTag').textContent=game.data.theme.title;setInstruction('Tap each picture to count and make a bar graph!');setProgress();renderObjectBoard();renderGraph();updateCollectionStatus();displayScreen('play');}
@@ -187,36 +209,32 @@ function buildQuestions(){
  return game.questionPlan[game.round].map(kind=>{
   let q;
   switch(kind){
-   case 'count':{const i=pick(ids);q=numericQuestion(`How many ${noun(i)} are there?`,counts[i]);break;}
-   case 'largest':q=imageQuestion('Which group has the largest number?',maxIdx);break;
-   case 'least':q=imageQuestion('Which group has the least number?',minIdx);break;
-   case 'leastSimple':q=imageQuestion('Which group has the least?',minIdx);break;
-   case 'most':q=imageQuestion('Which group has the most?',maxIdx);break;
-   case 'fewest':q=imageQuestion('Which group has the fewest?',minIdx);break;
-   case 'greatest':q=imageQuestion('Which group has the greatest number?',maxIdx);break;
-   case 'compareMore':{const [a,b]=pick(unequalPairs);const [x,y]=shuffle([a,b]);q=imageQuestion(`Which has more: ${noun(x)} or ${noun(y)}?`,a);break;}
-   case 'compareFewer':{const [a,b]=pick(unequalPairs);const [x,y]=shuffle([a,b]);q=imageQuestion(`Which has fewer: ${noun(x)} or ${noun(y)}?`,b);break;}
+    case 'greatest':q=imageQuestion('Which group has the greatest number?',maxIdx);break;
+    case 'smallest':q=imageQuestion('Which group has the smallest number?',minIdx);break;
+    case 'most':q=imageQuestion('Which group has the most?',maxIdx);break;
+    case 'leastSimple':q=imageQuestion('Which group has the least?',minIdx);break;
    case 'samePair':{
     const equal=pairs.find(([a,b])=>counts[a]===counts[b]);
     const answer=equal.join('-');
     const choices=shuffle([equal,...shuffle(pairs.filter(p=>p.join('-')!==answer)).slice(0,3)]).map(([a,b])=>({label:`${shortLabel(a)} & ${shortLabel(b)}`,value:`${a}-${b}`,pair:[visualItem(a),visualItem(b)]}));
-    q={text:'Which two groups have the same number?',choices,answer,type:'pair'};break;
+    const sameText={fruits:'Which two fruits have the same number?',cubes:'Which two colors have the same number of cubes?',flowers:'Which two flowers have the same number?',vehicles:'Which two vehicles have the same number?'};
+     q={text:sameText[data.themeKey],choices,answer,type:'pair'};break;
    }
-   case 'howManyMore':{const [a,b]=differencePair();q=numericQuestion(`How many more ${noun(a)} than ${noun(b)} are there?`,counts[a]-counts[b]);break;}
-   case 'howManyFewer':{const [a,b]=differencePair();q=numericQuestion(`How many fewer ${noun(b)} than ${noun(a)} are there?`,counts[a]-counts[b]);break;}
+   case 'howManyMore':{const [a,b]=differencePair();q=numericQuestion(`How many more ${noun(a)} are there than ${noun(b)}?`,counts[a]-counts[b]);break;}
+   case 'howManyFewer':{const [a,b]=differencePair();q=numericQuestion(`How many fewer ${noun(b)} are there than ${noun(a)}?`,counts[a]-counts[b]);break;}
    default:throw new Error('Unknown question type: '+kind);
   }
   return {...q,kind};
  });
 }
 function plural(label){if(label==='Bus')return 'buses';if(label==='Strawberry')return 'strawberries';if(label==='Daisy')return 'daisies';if(label==='Motorcycle')return 'motorcycles';if(label.endsWith('s'))return label.toLowerCase();return label.toLowerCase()+'s';}
-function beginQuiz(){if(game.phase!=='collect'||game.data.picked!==game.data.total)return;sfx.click();game.phase='quiz';game.questions=buildQuestions();game.qIndex=0;game.answered=false;game.mistakes=0;setVisible('collectArea',false);setVisible('quizArea',true);$('workTitle').textContent='🧠 Read the Graph';$('workTag').textContent='3 fun questions';$('chartNote').textContent='Look at the colored bars to find the answers.';renderQuestion();}
-function renderQuestion(){game.answered=false;game.mistakes=0;const q=game.questions[game.qIndex];$('quizCount').textContent=`Question ${game.qIndex+1} of 3`;$('quizQuestion').textContent=q.text;setInstruction('Look at the bar graph. Choose the correct answer!');const grid=$('answerGrid');grid.replaceChildren();$('answerFeedback').textContent='';$('answerFeedback').className='answer-feedback';$('nextQuestionBtn').hidden=true;const answerPalette=['#e3f4ff','#2574b3','#88cdef','#b7dff2'];q.choices.forEach((opt,i)=>{const p=answerPalette,b=makeEl('button','answer-button'+(q.type!=='number'?' text-answer':'')+(q.type==='pair'?' pair-answer':q.type==='image'?' visual-answer':''));b.type='button';b.style.setProperty('--answer-bg',p[0]);b.style.setProperty('--answer-text',p[1]);b.style.setProperty('--answer-border',p[2]);b.style.setProperty('--answer-shadow',p[3]);if(opt.pair){b.setAttribute('aria-label',opt.label);opt.pair.forEach((item,j)=>{if(j)b.appendChild(makeEl('span','pair-join','&'));const wrap=makeEl('span','answer-item');const img=makeEl('img');img.src=item.image;img.alt='';wrap.appendChild(img);wrap.appendChild(makeEl('span','',item.label));b.appendChild(wrap);});}else{if(opt.image){const img=makeEl('img');img.src=opt.image;img.alt='';b.appendChild(img);}b.appendChild(makeEl('span','',opt.label));}b.addEventListener('click',()=>chooseAnswer(opt.value,b));grid.appendChild(b);});}
-function chooseAnswer(value,btn){if(game.phase!=='quiz'||game.answered||btn.disabled)return;const q=game.questions[game.qIndex];if(value===q.answer){game.answered=true;btn.classList.add('correct');$('answerGrid').querySelectorAll('button').forEach(b=>b.disabled=true);$('answerFeedback').textContent=game.mistakes===0?'🌟 Fantastic! +10 points':'🌈 Great! You got it!';$('answerFeedback').className='answer-feedback good';if(game.mistakes===0){game.score+=POINTS_PER_QUESTION;game.firstTry++;}sfx.correct();updateHeader();$('nextQuestionBtn').hidden=false;$('nextQuestionBtn').textContent=game.qIndex===2?'Finish Round ✓':'Next Question ➜';}else{game.mistakes++;btn.disabled=true;btn.classList.add('wrong');$('answerFeedback').textContent='💗 Try again! Look at the graph.';$('answerFeedback').className='answer-feedback try';sfx.wrong();}}
-function nextQuestion(){if(!game.answered||game.phase!=='quiz')return;sfx.click();if(game.qIndex<2){game.qIndex++;renderQuestion();}else finishRound();}
+function beginQuiz(){if(game.phase!=='collect'||game.data.picked!==game.data.total)return;sfx.click();game.phase='quiz';game.questions=buildQuestions();game.qIndex=0;game.answered=false;game.mistakes=0;setVisible('collectArea',false);setVisible('quizArea',true);$('workTitle').textContent='🧠 Read the Graph';$('workTag').textContent=`${QUESTIONS_PER_ROUND} fun questions`;$('chartNote').textContent='Look at the colored bars to find the answers.';renderQuestion();}
+function renderQuestion(){game.answered=false;game.mistakes=0;const q=game.questions[game.qIndex];$('quizCount').textContent=`Question ${game.qIndex+1} of ${QUESTIONS_PER_ROUND}`;$('quizQuestion').textContent=q.text;setInstruction('Look at the bar graph. Choose the correct answer!');const grid=$('answerGrid');grid.replaceChildren();$('answerFeedback').textContent='';$('answerFeedback').className='answer-feedback';$('nextQuestionBtn').hidden=true;const answerPalette=['#e3f4ff','#2574b3','#88cdef','#b7dff2'];q.choices.forEach((opt,i)=>{const p=answerPalette,b=makeEl('button','answer-button'+(q.type!=='number'?' text-answer':'')+(q.type==='pair'?' pair-answer':q.type==='image'?' visual-answer':''));b.type='button';b.style.setProperty('--answer-bg',p[0]);b.style.setProperty('--answer-text',p[1]);b.style.setProperty('--answer-border',p[2]);b.style.setProperty('--answer-shadow',p[3]);if(opt.pair){b.setAttribute('aria-label',opt.label);opt.pair.forEach((item,j)=>{if(j)b.appendChild(makeEl('span','pair-join','&'));const wrap=makeEl('span','answer-item');const img=makeEl('img');img.src=item.image;img.alt='';wrap.appendChild(img);wrap.appendChild(makeEl('span','',item.label));b.appendChild(wrap);});}else{if(opt.image){const img=makeEl('img');img.src=opt.image;img.alt='';b.appendChild(img);}b.appendChild(makeEl('span','',opt.label));}b.addEventListener('click',()=>chooseAnswer(opt.value,b));grid.appendChild(b);});}
+function chooseAnswer(value,btn){if(game.phase!=='quiz'||game.answered||btn.disabled)return;const q=game.questions[game.qIndex];if(value===q.answer){game.answered=true;btn.classList.add('correct');$('answerGrid').querySelectorAll('button').forEach(b=>b.disabled=true);$('answerFeedback').textContent=game.mistakes===0?'🌟 Fantastic! +10 points':'🌈 Great! You got it!';$('answerFeedback').className='answer-feedback good';if(game.mistakes===0){game.score+=POINTS_PER_QUESTION;game.firstTry++;}sfx.correct();updateHeader();$('nextQuestionBtn').hidden=false;$('nextQuestionBtn').textContent=game.qIndex===game.questions.length-1?'Finish Round ✓':'Next Question ➜';}else{game.mistakes++;btn.disabled=true;btn.classList.add('wrong');$('answerFeedback').textContent='💗 Try again! Look at the graph.';$('answerFeedback').className='answer-feedback try';sfx.wrong();}}
+function nextQuestion(){if(!game.answered||game.phase!=='quiz')return;sfx.click();if(game.qIndex<game.questions.length-1){game.qIndex++;renderQuestion();}else finishRound();}
 function finishRound(){game.phase='rounddone';const earned=game.score-game.roundStartScore;game.summary.push({title:game.data.theme.title,earned});setVisible('quizArea',false);setVisible('roundDoneArea',true);$('workTitle').textContent='🌟 Round Complete';$('workTag').textContent=`${game.round+1} / ${ALL_ROUNDS}`;$('roundDoneMsg').textContent=`You finished the ${game.data.theme.title.toLowerCase()} graph!`;$('roundEarned').textContent=`⭐ +${earned} points this round`;$('nextRoundBtn').textContent=game.round===ALL_ROUNDS-1?'See My Results 🏆':'Next Round ➜';setInstruction('Great job! You made a beautiful bar graph!');sfx.win();}
 function advanceRound(){if(game.phase!=='rounddone')return;sfx.click();if(game.round===ALL_ROUNDS-1)finishGame();else startRound(game.round+1);}
-function finishGame(){game.phase='end';$('finalScore').textContent=`${game.score}/150`;$('finalCorrect').textContent=`${game.firstTry}/15`;$('finalMessage').textContent=game.firstTry>=13?'Amazing! You are a graph superstar!':game.firstTry>=9?'Wonderful work! Keep shining!':'Great effort! Keep counting and learning!';const summary=$('roundSummaryRows');summary.replaceChildren();game.summary.forEach((s,i)=>{const tr=makeEl('tr');for(const val of [String(i+1),s.title,`${s.earned} / 30`])tr.appendChild(makeEl('td','',val));summary.appendChild(tr);});displayScreen('end');sfx.win();startConfetti();}
+function finishGame(){game.phase='end';$('finalScore').textContent=`${game.score}/${MAX_SCORE}`;$('finalCorrect').textContent=`${game.firstTry}/${TOTAL_QUESTIONS}`;$('finalMessage').textContent=game.firstTry>=9?'Amazing! You are a graph superstar!':game.firstTry>=6?'Wonderful work! Keep shining!':'Great effort! Keep counting and learning!';const summary=$('roundSummaryRows');summary.replaceChildren();game.summary.forEach((s,i)=>{const tr=makeEl('tr');for(const val of [String(i+1),s.title,`${s.earned} / ${QUESTIONS_PER_ROUND*POINTS_PER_QUESTION}`])tr.appendChild(makeEl('td','',val));summary.appendChild(tr);});displayScreen('end');sfx.win();startConfetti();}
 function home(){cancelVoice();stopConfetti();game.phase='welcome';displayScreen('welcome');}
 // High-level confetti canvas: always above every game layer.
 const canvas=$('confetti'),ctx=canvas.getContext('2d');let particles=[],startAt=0;
