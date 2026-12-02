@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#a8e4fa">
 <meta name="description" content="Picture Graph Adventure – Count, collect, and build a bar graph!">
-<title>Picture Graph Adventure Ver 2 | Oodles Math</title>
+<title>Picture Graph Adventure | Oodles Math</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -74,6 +74,16 @@
  .collection-actions .primary-button{font-size:12px;padding:9px 10px}
 }
 @media (max-width:360px){.topbar .header-actions{gap:3px}.topbar .pill{font-size:10px;padding:4px 6px}.collection-actions{width:100%;justify-content:space-between}.collection-actions .primary-button{font-size:11px;padding:8px 8px}}
+/* Ver 3: visual answer contents only; original answer grid and button styling remain. */
+.answer-button.visual-answer{flex-direction:column;gap:2px;line-height:1.12}
+.answer-button.visual-answer>img{width:clamp(32px,3.5vw,43px);height:clamp(32px,3.5vw,43px)}
+.answer-button.visual-answer>span{max-width:100%;overflow-wrap:anywhere}
+.answer-button.pair-answer{gap:4px;line-height:1.12}
+.answer-button .answer-item{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0}
+.answer-button .answer-item img{width:clamp(26px,3.3vw,43px);height:clamp(26px,3.3vw,43px)}
+.answer-button .answer-item span{font-size:clamp(10px,1.15vw,15px);max-width:100%;overflow-wrap:anywhere}
+.answer-button .pair-join{flex:none;font-size:clamp(12px,1.3vw,17px)}
+@media(max-width:600px){.answer-button.visual-answer>img{width:32px;height:32px}.answer-button .answer-item img{width:28px;height:28px}.answer-button .answer-item span{font-size:10px}.answer-button.pair-answer{gap:2px}}
 </style>
 </head>
 <body>
@@ -133,21 +143,75 @@ function cancelVoice(){if('speechSynthesis' in window)window.speechSynthesis.can
 function updateHeader(){$('roundChip').textContent=game.screen==='welcome'?'🌟 Ready!':game.screen==='end'?'🎉 Finished!':`🎯 Round ${game.round+1}/${ALL_ROUNDS}`;$('scoreChip').textContent=`⭐ ${game.score} pts`;$('soundToggle').textContent=game.sound?'🔊':'🔇';$('soundToggle').title=game.sound?'Mute sounds':'Enable sounds';$('soundToggle').setAttribute('aria-label',game.sound?'Mute sounds':'Enable sounds');}
 function displayScreen(screen){game.screen=screen;setVisible('welcomeScreen',screen==='welcome');setVisible('playScreen',screen==='play');setVisible('endScreen',screen==='end');updateHeader();window.scrollTo({top:0,behavior:'instant'});}
 function randomOrder(){const base=shuffle(Object.keys(THEMES)),extra=base[rand(0,base.length-1)];let options=[];for(let i=0;i<=base.length;i++){const a=base.slice();a.splice(i,0,extra);if(a.every((x,k)=>k===0||x!==a[k-1]))options.push(a);}return options[rand(0,options.length-1)];}
-function createRound(themeKey){const theme=THEMES[themeKey],counts=shuffle([3,4,5,6,7,8,9,10]).slice(0,4),objects=[];for(let category=0;category<4;category++){for(let k=0;k<counts[category];k++){objects.push({uid:`${category}-${k}`,category,clicked:false});}}return{themeKey,theme,counts,objects:shuffle(objects),collected:[0,0,0,0],total:counts.reduce((a,b)=>a+b,0),picked:0};}
-function startGame(){cancelVoice();stopConfetti();game={...game,phase:'collect',round:0,score:0,firstTry:0,order:randomOrder(),data:null,questions:[],qIndex:0,mistakes:0,answered:false,roundStartScore:0,summary:[]};startRound(0);}
+// Five rounds, three questions each. Required vocabulary is scheduled before play begins.
+function createQuestionPlan(){
+ const core=[['count','largest','least'],['most','fewest','compareMore'],['greatest','samePair','compareFewer'],['count','howManyMore','howManyFewer']];
+ const review=['leastSimple',...shuffle(['count','largest','least','most','fewest','greatest','compareMore','compareFewer','samePair','howManyMore','howManyFewer']).slice(0,2)];
+ return shuffle([...core,review]).map(types=>shuffle(types));
+}
+function createRound(themeKey,types){
+ const theme=THEMES[themeKey],objects=[];
+ // Equal categories are always in the middle, so the maximum and minimum stay unique.
+ const needsEqual=types.includes('samePair');
+ let counts;
+ if(needsEqual){const [low,mid,high]=shuffle([3,4,5,6,7,8,9,10]).slice(0,3).sort((a,b)=>a-b);counts=shuffle([low,mid,mid,high]);}
+ else counts=shuffle([3,4,5,6,7,8,9,10]).slice(0,4);
+ for(let category=0;category<4;category++){for(let k=0;k<counts[category];k++){objects.push({uid:`${category}-${k}`,category,clicked:false});}}
+ return{themeKey,theme,counts,objects:shuffle(objects),collected:[0,0,0,0],total:counts.reduce((a,b)=>a+b,0),picked:0};
+}
+function startGame(){cancelVoice();stopConfetti();game={...game,phase:'collect',round:0,score:0,firstTry:0,order:randomOrder(),questionPlan:createQuestionPlan(),data:null,questions:[],qIndex:0,mistakes:0,answered:false,roundStartScore:0,summary:[]};startRound(0);}
 function setProgress(){const percent=Math.round(game.round/ALL_ROUNDS*100);$('progressLabel').textContent=`Round ${game.round+1} of ${ALL_ROUNDS}`;$('progressFill').style.width=percent+'%';$('progressPercent').textContent=percent+'%';updateHeader();}
 function setInstruction(text){$('instructionText').textContent=text;}
-function startRound(index){game.round=index;game.phase='collect';game.data=createRound(game.order[index]);game.roundStartScore=game.score;setVisible('collectArea',true);setVisible('quizArea',false);setVisible('roundDoneArea',false);$('workTitle').textContent=`${game.data.theme.icon} Find & Collect`;$('workTag').textContent=game.data.theme.title;setInstruction('Tap each picture to count and make a bar graph!');setProgress();renderObjectBoard();renderGraph();updateCollectionStatus();displayScreen('play');}
+function startRound(index){game.round=index;game.phase='collect';game.data=createRound(game.order[index],game.questionPlan[index]);game.roundStartScore=game.score;setVisible('collectArea',true);setVisible('quizArea',false);setVisible('roundDoneArea',false);$('workTitle').textContent=`${game.data.theme.icon} Find & Collect`;$('workTag').textContent=game.data.theme.title;setInstruction('Tap each picture to count and make a bar graph!');setProgress();renderObjectBoard();renderGraph();updateCollectionStatus();displayScreen('play');}
 function renderObjectBoard(){const grid=$('objectGrid');grid.replaceChildren();const data=game.data;const f=document.createDocumentFragment();for(const obj of data.objects){const item=data.theme.items[obj.category];const btn=makeEl('button','object');btn.type='button';btn.setAttribute('aria-label',`Collect ${item[0]}`);btn.setAttribute('aria-pressed','false');const img=makeEl('img');img.src=asset(data.themeKey,item[1]);img.alt=item[0];img.draggable=false;btn.appendChild(img);btn.addEventListener('click',()=>collectObject(obj,btn));f.appendChild(btn);}grid.appendChild(f);}
 function renderGraph(){const data=game.data;$('yAxis').replaceChildren();const yFrag=document.createDocumentFragment();for(let n=10;n>=1;n--){yFrag.appendChild(makeEl('span','',String(n)));}$('yAxis').appendChild(yFrag);const graph=$('graphColumns'),labels=$('categoryLabels');graph.replaceChildren();labels.replaceChildren();for(let k=0;k<4;k++){const item=data.theme.items[k],col=makeEl('div','bar-column');col.style.setProperty('--bar-color',item[2]);col.setAttribute('aria-label',item[0]+' column');for(let n=10;n>=1;n--){const cell=makeEl('div','graph-cell');cell.id=`graph-cell-${k}-${n}`;cell.setAttribute('aria-hidden','true');col.appendChild(cell);}graph.appendChild(col);const lab=makeEl('div','category');const img=makeEl('img');img.src=asset(data.themeKey,item[1]);img.alt='';lab.appendChild(img);lab.appendChild(makeEl('span','',item[0]));labels.appendChild(lab);} $('chartNote').textContent='Each tap adds one colored box.';}
 function collectObject(obj,btn,quiet=false){if(game.phase!=='collect'||obj.clicked)return;obj.clicked=true;btn.disabled=true;btn.classList.add('collected');btn.setAttribute('aria-pressed','true');const data=game.data;data.collected[obj.category]++;data.picked++;const level=data.collected[obj.category];const cell=$(`graph-cell-${obj.category}-${level}`);if(cell){cell.classList.add('filled','popping');setTimeout(()=>cell.classList.remove('popping'),280);}if(!quiet)sfx.pop();updateCollectionStatus();if(data.picked===data.total){$('collectDoneText').hidden=false;$('goQuizBtn').disabled=false;$('chartNote').textContent='Great job! Read your graph!';if(!quiet)sfx.win();}}
 function collectAll(){if(game.phase!=='collect')return;const buttons=$('objectGrid').querySelectorAll('button.object');let added=0;game.data.objects.forEach((obj,i)=>{if(!obj.clicked){collectObject(obj,buttons[i],true);added++;}});if(added)sfx.win();}
 function updateCollectionStatus(){const data=game.data;$('collectCounter').innerHTML=`Collected: <strong>${data.picked} / ${data.total}</strong>`;$('collectDoneText').hidden=data.picked!==data.total;$('goQuizBtn').disabled=data.picked!==data.total;$('collectAllBtn').disabled=data.picked===data.total;}
 function numberChoices(correct){const nearby=shuffle([correct-2,correct-1,correct+1,correct+2,correct-3,correct+3,correct+4,correct-4].filter(n=>n>=0&&n<=10&&n!==correct));let other=nearby.slice(0,3);for(let n=0;other.length<3&&n<=10;n++){if(n!==correct&&!other.includes(n))other.push(n);}return shuffle([correct,...other]);}
-function buildQuestions(){const data=game.data,idx=rand(0,3),maxIdx=data.counts.indexOf(Math.max(...data.counts)),minIdx=data.counts.indexOf(Math.min(...data.counts));return[{text:`How many ${plural(data.theme.items[idx][0])} are there?`,choices:numberChoices(data.counts[idx]).map(n=>({label:String(n),value:n})),answer:data.counts[idx],type:'number'},{text:'Which object has the most?',choices:shuffle([0,1,2,3]).map(n=>({label:data.theme.items[n][0],value:n,image:asset(data.themeKey,data.theme.items[n][1])})),answer:maxIdx,type:'image'},{text:'Which object has the fewest?',choices:shuffle([0,1,2,3]).map(n=>({label:data.theme.items[n][0],value:n,image:asset(data.themeKey,data.theme.items[n][1])})),answer:minIdx,type:'image'}];}
+function buildQuestions(){
+ const data=game.data,counts=data.counts,ids=[0,1,2,3],items=data.theme.items;
+ const maxIdx=counts.indexOf(Math.max(...counts)),minIdx=counts.indexOf(Math.min(...counts));
+ const pairs=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)pairs.push([i,j]);
+ const pick=arr=>arr[rand(0,arr.length-1)];
+ const noun=i=>plural(items[i][0]);
+ const shortLabel=i=>data.themeKey==='cubes'?items[i][0].replace(' Cube',''):items[i][0];
+ const visualItem=i=>({label:shortLabel(i),image:asset(data.themeKey,items[i][1])});
+ const categoryChoices=()=>shuffle(ids).map(i=>({...visualItem(i),value:i}));
+ const imageQuestion=(text,answer)=>({text,choices:categoryChoices(),answer,type:'image'});
+ const numericQuestion=(text,answer)=>({text,choices:numberChoices(answer).map(n=>({label:String(n),value:n})),answer,type:'number'});
+ const unequalPairs=ids.flatMap(a=>ids.filter(b=>counts[a]>counts[b]).map(b=>[a,b]));
+ // Small differences keep subtraction approachable without changing the graph data.
+ const easyPairs=unequalPairs.filter(([a,b])=>counts[a]-counts[b]<=4);
+ const differencePair=()=>pick(easyPairs.length?easyPairs:unequalPairs);
+ return game.questionPlan[game.round].map(kind=>{
+  let q;
+  switch(kind){
+   case 'count':{const i=pick(ids);q=numericQuestion(`How many ${noun(i)} are there?`,counts[i]);break;}
+   case 'largest':q=imageQuestion('Which group has the largest number?',maxIdx);break;
+   case 'least':q=imageQuestion('Which group has the least number?',minIdx);break;
+   case 'leastSimple':q=imageQuestion('Which group has the least?',minIdx);break;
+   case 'most':q=imageQuestion('Which group has the most?',maxIdx);break;
+   case 'fewest':q=imageQuestion('Which group has the fewest?',minIdx);break;
+   case 'greatest':q=imageQuestion('Which group has the greatest number?',maxIdx);break;
+   case 'compareMore':{const [a,b]=pick(unequalPairs);const [x,y]=shuffle([a,b]);q=imageQuestion(`Which has more: ${noun(x)} or ${noun(y)}?`,a);break;}
+   case 'compareFewer':{const [a,b]=pick(unequalPairs);const [x,y]=shuffle([a,b]);q=imageQuestion(`Which has fewer: ${noun(x)} or ${noun(y)}?`,b);break;}
+   case 'samePair':{
+    const equal=pairs.find(([a,b])=>counts[a]===counts[b]);
+    const answer=equal.join('-');
+    const choices=shuffle([equal,...shuffle(pairs.filter(p=>p.join('-')!==answer)).slice(0,3)]).map(([a,b])=>({label:`${shortLabel(a)} & ${shortLabel(b)}`,value:`${a}-${b}`,pair:[visualItem(a),visualItem(b)]}));
+    q={text:'Which two groups have the same number?',choices,answer,type:'pair'};break;
+   }
+   case 'howManyMore':{const [a,b]=differencePair();q=numericQuestion(`How many more ${noun(a)} than ${noun(b)} are there?`,counts[a]-counts[b]);break;}
+   case 'howManyFewer':{const [a,b]=differencePair();q=numericQuestion(`How many fewer ${noun(b)} than ${noun(a)} are there?`,counts[a]-counts[b]);break;}
+   default:throw new Error('Unknown question type: '+kind);
+  }
+  return {...q,kind};
+ });
+}
 function plural(label){if(label==='Bus')return 'buses';if(label==='Strawberry')return 'strawberries';if(label==='Daisy')return 'daisies';if(label==='Motorcycle')return 'motorcycles';if(label.endsWith('s'))return label.toLowerCase();return label.toLowerCase()+'s';}
 function beginQuiz(){if(game.phase!=='collect'||game.data.picked!==game.data.total)return;sfx.click();game.phase='quiz';game.questions=buildQuestions();game.qIndex=0;game.answered=false;game.mistakes=0;setVisible('collectArea',false);setVisible('quizArea',true);$('workTitle').textContent='🧠 Read the Graph';$('workTag').textContent='3 fun questions';$('chartNote').textContent='Look at the colored bars to find the answers.';renderQuestion();}
-function renderQuestion(){game.answered=false;game.mistakes=0;const q=game.questions[game.qIndex];$('quizCount').textContent=`Question ${game.qIndex+1} of 3`;$('quizQuestion').textContent=q.text;setInstruction('Look at the bar graph. Choose the correct answer!');const grid=$('answerGrid');grid.replaceChildren();$('answerFeedback').textContent='';$('answerFeedback').className='answer-feedback';$('nextQuestionBtn').hidden=true;const answerPalette=['#e3f4ff','#2574b3','#88cdef','#b7dff2'];q.choices.forEach((opt,i)=>{const p=answerPalette,b=makeEl('button','answer-button'+(q.type==='image'?' text-answer':''));b.type='button';b.style.setProperty('--answer-bg',p[0]);b.style.setProperty('--answer-text',p[1]);b.style.setProperty('--answer-border',p[2]);b.style.setProperty('--answer-shadow',p[3]);if(opt.image){const img=makeEl('img');img.src=opt.image;img.alt='';b.appendChild(img);}b.appendChild(makeEl('span','',opt.label));b.addEventListener('click',()=>chooseAnswer(opt.value,b));grid.appendChild(b);});}
+function renderQuestion(){game.answered=false;game.mistakes=0;const q=game.questions[game.qIndex];$('quizCount').textContent=`Question ${game.qIndex+1} of 3`;$('quizQuestion').textContent=q.text;setInstruction('Look at the bar graph. Choose the correct answer!');const grid=$('answerGrid');grid.replaceChildren();$('answerFeedback').textContent='';$('answerFeedback').className='answer-feedback';$('nextQuestionBtn').hidden=true;const answerPalette=['#e3f4ff','#2574b3','#88cdef','#b7dff2'];q.choices.forEach((opt,i)=>{const p=answerPalette,b=makeEl('button','answer-button'+(q.type!=='number'?' text-answer':'')+(q.type==='pair'?' pair-answer':q.type==='image'?' visual-answer':''));b.type='button';b.style.setProperty('--answer-bg',p[0]);b.style.setProperty('--answer-text',p[1]);b.style.setProperty('--answer-border',p[2]);b.style.setProperty('--answer-shadow',p[3]);if(opt.pair){b.setAttribute('aria-label',opt.label);opt.pair.forEach((item,j)=>{if(j)b.appendChild(makeEl('span','pair-join','&'));const wrap=makeEl('span','answer-item');const img=makeEl('img');img.src=item.image;img.alt='';wrap.appendChild(img);wrap.appendChild(makeEl('span','',item.label));b.appendChild(wrap);});}else{if(opt.image){const img=makeEl('img');img.src=opt.image;img.alt='';b.appendChild(img);}b.appendChild(makeEl('span','',opt.label));}b.addEventListener('click',()=>chooseAnswer(opt.value,b));grid.appendChild(b);});}
 function chooseAnswer(value,btn){if(game.phase!=='quiz'||game.answered||btn.disabled)return;const q=game.questions[game.qIndex];if(value===q.answer){game.answered=true;btn.classList.add('correct');$('answerGrid').querySelectorAll('button').forEach(b=>b.disabled=true);$('answerFeedback').textContent=game.mistakes===0?'🌟 Fantastic! +10 points':'🌈 Great! You got it!';$('answerFeedback').className='answer-feedback good';if(game.mistakes===0){game.score+=POINTS_PER_QUESTION;game.firstTry++;}sfx.correct();updateHeader();$('nextQuestionBtn').hidden=false;$('nextQuestionBtn').textContent=game.qIndex===2?'Finish Round ✓':'Next Question ➜';}else{game.mistakes++;btn.disabled=true;btn.classList.add('wrong');$('answerFeedback').textContent='💗 Try again! Look at the graph.';$('answerFeedback').className='answer-feedback try';sfx.wrong();}}
 function nextQuestion(){if(!game.answered||game.phase!=='quiz')return;sfx.click();if(game.qIndex<2){game.qIndex++;renderQuestion();}else finishRound();}
 function finishRound(){game.phase='rounddone';const earned=game.score-game.roundStartScore;game.summary.push({title:game.data.theme.title,earned});setVisible('quizArea',false);setVisible('roundDoneArea',true);$('workTitle').textContent='🌟 Round Complete';$('workTag').textContent=`${game.round+1} / ${ALL_ROUNDS}`;$('roundDoneMsg').textContent=`You finished the ${game.data.theme.title.toLowerCase()} graph!`;$('roundEarned').textContent=`⭐ +${earned} points this round`;$('nextRoundBtn').textContent=game.round===ALL_ROUNDS-1?'See My Results 🏆':'Next Round ➜';setInstruction('Great job! You made a beautiful bar graph!');sfx.win();}
